@@ -14,4 +14,8 @@ public interface OrderMapper {
     void insertOrderItems(@Param("orderId") Long orderId, @Param("items") List<OrderItem> items);
 
     List<OrderResponse> selectOrdersByMember(Long memberId);
+
+    void updateStatus(@Param("id") Long id, @Param("status") String status);
+
+    List<OrderResponse> selectOrders(@Param("memberId") Long memberId, @Param("sort") String sort);
 }
