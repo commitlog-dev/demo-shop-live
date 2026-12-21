@@ -8,7 +8,7 @@
         <result property="status" column="status"/>
         <result property="totalPrice" column="total_price"/>
         <result property="couponAmount" column="coupon_amount"/>
-        <result property="phone" column="phone"/>
+        <result property="phoneNumber" column="phone"/>
         <result property="createdAt" column="created_at"/>
         <collection property="items" resultMap="orderItemResultMap" columnPrefix="item_"/>
     </resultMap>
