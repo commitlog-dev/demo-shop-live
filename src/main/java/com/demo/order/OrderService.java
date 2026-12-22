@@ -1,6 +1,7 @@
 package com.demo.order;
 
 import com.demo.common.ApiException;
+import com.demo.member.MemberResponse;
 import com.demo.member.MemberService;
 import com.demo.product.ProductResponse;
 import com.demo.product.ProductService;
@@ -81,5 +82,45 @@ public class OrderService {
         int refund = itemCount == 0 ? 0 : itemTotal + shippingFee;
         refund -= order.getCouponAmount();
         return Math.max(refund, 0);
+    }
+
+    /** 결제 완료 주문을 취소한다. 환불은 calculateRefund를 쓰고, 재고는 한 번에 조회해 한 번에 되돌린다. */
+    @Transactional
+    public Map<String, Object> cancelOrder(Long id, CancelRequest request) {
+        OrderResponse order = findOrder(id);
+        validateCancelable(order, request);
+        int refund = calculateRefund(order);
+
+        List<Long> productIds = order.getItems().stream().map(OrderItem::getProductId).toList();
+        Map<Long, ProductResponse> products = productService.findProductsByIds(productIds);
+        List<StockChange> restocks = new ArrayList<>();
+        for (OrderItem item : order.getItems()) {
+            if (products.containsKey(item.getProductId()) && item.getQuantity() > 0) {
+                restocks.add(new StockChange(item.getProductId(), item.getQuantity()));
+            }
+        }
+        productService.changeStocks(restocks);
+        orderMapper.updateStatus(id, OrderStatus.CANCELED.name());
+        return Map.of("order", findOrder(id), "refundAmount", refund);
+    }
+
+    public List<OrderResponse> findCancelableOrders(Long memberId, String sort) {
+        return orderMapper.selectOrders(memberId, sort);
+    }
+
+    private void validateCancelable(OrderResponse order, CancelRequest request) {
+        MemberResponse member = memberService.findMember(request.memberId());
+        if (member == null || !member.getId().equals(order.getMemberId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "본인 주문만 취소할 수 있습니다.");
+        }
+        if (OrderStatus.CANCELED.name().equals(order.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "이미 취소된 주문입니다.");
+        }
+        if (!OrderStatus.PAID.name().equals(order.getStatus())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "결제 완료 주문만 취소할 수 있습니다.");
+        }
+        if (request.reason() == null || request.reason().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "취소 사유를 입력해 주세요.");
+        }
     }
 }

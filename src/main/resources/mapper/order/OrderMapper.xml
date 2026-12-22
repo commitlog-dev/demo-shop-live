@@ -48,4 +48,19 @@
         WHERE o.member_id = #{memberId}
         ORDER BY o.id DESC
     </select>
+
+    <update id="updateStatus">
+        UPDATE orders
+        SET status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectOrders" resultMap="orderResultMap">
+        SELECT o.id, o.member_id, o.status, o.total_price, o.coupon_amount, o.phone, o.created_at,
+               i.product_id AS item_product_id, i.quantity AS item_quantity, i.price AS item_price
+        FROM orders o
+        LEFT JOIN order_item i ON i.order_id = o.id
+        WHERE o.member_id = #{memberId} AND o.status = 'PAID'
+        ORDER BY ${sort}
+    </select>
 </mapper>
